@@ -407,7 +407,7 @@ async function tick() {
     lastOk = u.at; fails = 0; wasOpen = u.inSession;
     refresh(u.data);
     const day = dstr(D.date.replace(/-/g, '')), ph = Live.phase();
-    if (u.inSession && ph === 'open') badge('on', `<i></i>Trực tiếp <b>${hms(u.at)}</b>`);
+    if (u.inSession && ph === 'open') badge('ok', `<i></i>Trực tiếp <b>${hms(u.at)}</b>`);
     else badge('', `<i></i>${u.inSession ? 'Nghỉ trưa' : 'Ngoài giờ'} <b>${hms(u.at)}</b>`);
     $('meta').innerHTML = `Phiên ${day}` + (u.inSession ? ` · <b style="color:var(--gold)">Tạm tính</b>, tín hiệu có thể đổi khi đóng cửa${u.delayed ? ' · giá chậm khoảng 2 phút' : ''}` : ' · đã đóng cửa');
   } catch (e) {
