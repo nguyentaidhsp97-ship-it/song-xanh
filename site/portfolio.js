@@ -23,6 +23,18 @@
   const isLot = l => !!l && typeof l.s === 'string' && l.p > 0 && l.q > 0 && l.d > 20000000;
   function parse(json) { try { const a = JSON.parse(json); return Array.isArray(a) ? a.filter(isLot) : []; } catch { return []; } }
 
+  // Mã chuyển danh mục sang máy khác: SX1:<số lô>:<mã>,<giá>,<khối lượng>,<ngày>;... Số lô giúp phát hiện mã bị dán thiếu.
+  const encode = lots => `SX1:${lots.length}:` + lots.map(l => [l.s, l.p, l.q, l.d].join(',')).join(';');
+  function decode(text) {
+    const m = String(text).replace(/\s/g, '').match(/SX1:(\d+):([A-Z0-9.,;]+)/i);
+    if (!m) return null;
+    const xs = m[2].split(';').map((t, k) => {
+      const r = t.match(/^([A-Z0-9]{1,10}),(\d+(?:\.\d+)?),(\d+),(20\d{6})$/i);
+      return r && { id: Date.now().toString(36) + '-' + k, s: r[1].toUpperCase(), p: +r[2], q: +r[3], d: +r[4] };
+    });
+    return xs.length === +m[1] && xs.every(isLot) ? xs : null;
+  }
+
   // Hàng mua phiên T bán được từ 13:00 phiên T+2. sessions = các phiên của VN-Index, minutes = phút trong ngày (giờ VN)
   function settled(d, sessions, today, minutes) {
     const after = sessions.filter(t => t > d);
@@ -58,6 +70,6 @@
     return { act: 'MUA THÊM', add, why: `T+ và VN-Index cùng Xanh, mã đang có lãi. Thêm tối đa ${add.toLocaleString('vi-VN')} cp.` };
   }
 
-  const api = { parsePrice, parseQty, parse, settled, group, advise };
+  const api = { parsePrice, parseQty, parse, encode, decode, settled, group, advise };
   if (typeof module !== 'undefined') module.exports = api; else root.Portfolio = api;
 })(this);

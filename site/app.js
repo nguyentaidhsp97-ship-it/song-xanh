@@ -180,9 +180,9 @@ function holdForm(l) {
 function closeForm() { editing = null; $('hform').hidden = true; $('hadd').hidden = false; }
 function saveLots(xs) {
   const t = JSON.stringify(xs); store.set('sx-dm', t);
-  if (store.get('sx-dm') !== t) { $('herr').textContent = 'Trình duyệt không cho lưu dữ liệu, hãy tắt chế độ ẩn danh rồi thử lại.'; return; }
+  if (store.get('sx-dm') !== t) { for (const x of ['herr', 'hmsg']) $(x).textContent = 'Trình duyệt không cho lưu dữ liệu, hãy tắt chế độ ẩn danh rồi thử lại.'; return false; }
   navigator.storage?.persist?.().catch(() => {}); // xin trình duyệt đừng tự dọn
-  closeForm(); holdings();
+  closeForm(); holdings(); return true;
 }
 
 function sectors() {
@@ -428,6 +428,26 @@ $('hdel').addEventListener('click', () => saveLots(lots().filter(l => l.id !== e
 $('hlist').addEventListener('click', e => {
   const b = e.target.closest('[data-lot]'), r = e.target.closest('[data-s]');
   if (b) { const l = lots().find(x => x.id === b.dataset.lot); if (l) holdForm(l); } else if (r) pick(r.dataset.s, !wide.matches || tab !== 'ma');
+});
+const moveMsg = (t, bad) => { $('hmsg').textContent = t; $('hmsg').className = bad ? 'dn' : 'up'; };
+const resetImport = () => { $('himport').textContent = 'Nhập danh mục'; delete $('himport').dataset.sure; };
+$('hcopy').addEventListener('click', async () => {
+  const xs = lots(); resetImport();
+  if (!xs.length) { moveMsg('Máy này chưa có mã nào để sao chép.', true); return; }
+  const code = Portfolio.encode(xs);
+  try { await navigator.clipboard.writeText(code); moveMsg(`Đã sao chép ${xs.length} lần mua. Gửi đoạn mã sang máy kia rồi dán vào ô ở trên.`); }
+  catch { $('hcode').value = code; $('hcode').select(); moveMsg('Trình duyệt chặn sao chép tự động. Hãy tự sao chép đoạn mã trong ô trên.', true); }
+});
+$('hcode').addEventListener('input', () => { resetImport(); $('hmsg').textContent = ''; });
+$('himport').addEventListener('click', () => {
+  const xs = Portfolio.decode($('hcode').value), old = lots(), b = $('himport');
+  if (!xs) { resetImport(); moveMsg('Đoạn mã chưa đúng hoặc bị thiếu, hãy sao chép lại từ máy kia.', true); return; }
+  if (old.length && Portfolio.encode(old) !== Portfolio.encode(xs) && !b.dataset.sure) {
+    b.dataset.sure = '1'; b.textContent = 'Thay danh mục trên máy này';
+    moveMsg(`Máy này đang có ${old.length} lần mua, sẽ bị thay bằng ${xs.length} lần mua trong đoạn mã. Bấm lần nữa để đồng ý.`, true); return;
+  }
+  resetImport();
+  if (saveLots(xs)) { $('hcode').value = ''; moveMsg(`Đã nhập ${xs.length} lần mua vào máy này.`); }
 });
 $('hform').addEventListener('submit', e => {
   e.preventDefault();

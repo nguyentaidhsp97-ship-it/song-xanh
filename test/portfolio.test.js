@@ -31,3 +31,11 @@ test('gợi ý', () => {
   assert.equal(go({ zone: -1 }).act, 'GIỮ');
   for (const [o, x] of [[{}, { marketUp: false }], [{}, { avg: 20.5 }], [{ rsi: 80 }], [{ sessions: 8 }], [{ stopNow: 18 }], [{}, { high: 20.1 }], [{}, { liq: 5 }]]) assert.equal(go(o, x).act, 'GIỮ');
 });
+test('mã chuyển danh mục giữa hai máy', () => {
+  const xs = [{ id: 'a', s: 'AAA', p: 25.35, q: 500, d: 20261201 }, { id: 'b', s: 'BBB', p: 30, q: 100, d: 20261202 }], code = P.encode(xs);
+  const bare = l => l.map(({ id, ...r }) => r);
+  assert.deepEqual(bare(P.decode(code)), bare(xs));
+  assert.deepEqual(bare(P.decode(`Mã của tôi:\n${code.slice(0, 20)}\n${code.slice(20)}\n`)), bare(xs));
+  assert.equal(new Set(P.decode(code).map(l => l.id)).size, 2);
+  for (const bad of ['', 'abc', code.slice(0, -1), code.slice(0, code.indexOf(';')), 'SX1:1:AAA,0,100,20261201', 'SX1:1:<b>,1,100,20261201']) assert.equal(P.decode(bad), null, bad);
+});
