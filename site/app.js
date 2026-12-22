@@ -8,6 +8,7 @@ const cls = x => x > 0 ? 'up' : x < 0 ? 'dn' : '';
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
 let D, list = [], cur = null, range = 125, filt = 'Tất cả', grp = '', hz = 'tr', HL = null, tab = 'ma', nf = 'tp', nmax = 30;
+const MY = 'Mã đang nắm giữ';
 const LIQ = 50; // tỷ đồng/phiên, ngưỡng thanh khoản cao
 const ORDER = { 'MUA': 0, 'SẮP XANH': 1, 'NẮM GIỮ': 2, 'BÁN': 3, 'ĐỨNG NGOÀI': 4 };
 const NAMES = { VNINDEX: 'VN-Index', VN30: 'VN30', HNX: 'HNX-Index', UPCOM: 'UPCoM-Index' };
@@ -121,16 +122,65 @@ function placeFilter() { (wide.matches ? $('ma-grid') : $('loc-slot')).appendChi
 
 function filterUI() {
   const opts = ['Tất cả', 'MUA', 'SẮP XANH', 'NẮM GIỮ', 'BÁN', 'ĐỨNG NGOÀI'];
-  $('chips').innerHTML = opts.map(o => `<button data-f="${o}" class="${o === filt ? 'on' : ''}">${o}</button>`).join('');
+  $('chips').innerHTML = `<button data-f="${MY}" class="my${filt === MY ? ' on' : ''}">${MY}</button>` + opts.map(o => `<button data-f="${o}" class="${o === filt ? 'on' : ''}">${o}</button>`).join('');
   $('grp').innerHTML = `<option value="">Tất cả nhóm ngành</option>` + D.sectors.map(s => `<option ${s === grp ? 'selected' : ''}>${esc(s)}</option>`).join('');
   renderFilter();
 }
 function renderFilter() {
+  const my = filt === MY;
+  $('hold').hidden = !my; $('grp').hidden = $('flist').hidden = my;
+  if (my) { holdings(); return; }
   const rows = stocks().filter(i => (filt === 'Tất cả' || i.a.signal === filt) && (!grp || i.g === grp))
     .sort((p, q) => q.big - p.big || ORDER[p.a.signal] - ORDER[q.a.signal] || p.a.sessions - q.a.sessions || q.liq - p.liq);
   const firstSmall = rows.findIndex(i => !i.big);
   $('flt').innerHTML = rows.map((i, n) => (n === firstSmall ? `<tr class="div"><td colspan="5">Mã nhỏ, thanh khoản dưới ${LIQ} tỷ/phiên</td></tr>` : '') + `<tr class="row${i.big ? '' : ' sm'}${cur && cur.s === i.s ? ' sel' : ''}" data-s="${esc(i.s)}" title="Giá báo (giá chuyển màu) ${f2(i.a.flipPrice)} ngày ${dstr(i.a.flipDate)} · GTGD TB 20 phiên ${f2(i.liq)} tỷ"><td>${i.big ? `<b>${esc(i.s)}</b>` : esc(i.s)}${i.v100 ? '<sup class="v1">100</sup>' : ''}</td><td><span class="tag t-${i.a.signal.split(' ')[0]}">${i.a.signal}</span></td><td class="n">${f2(i.a.price)}</td><td class="n ${cls(i.a.pct)}">${f2(i.a.pct)}</td><td class="n">T+${i.a.sessions}</td></tr>`).join('')
     || `<tr><td colspan="5" style="color:var(--mute)">Không có mã nào khớp bộ lọc.</td></tr>`;
+}
+
+// ---------- Mã đang nắm giữ ----------
+const lots = () => Portfolio.parse(store.get('sx-dm'));
+const ACT = { 'BÁN': 0, 'MUA THÊM': 1, 'GIỮ': 2 }, ATAG = { 'BÁN': 't-BÁN', 'MUA THÊM': 't-MUA', 'GIỮ': 't-NẮM' };
+const vnNow = () => new Date(Date.now() + 7 * 3600e3); // đọc bằng các hàm UTC
+const money = k => { const a = Math.abs(k); return (k < 0 ? '-' : '') + (a >= 1e3 ? f2(a / 1e3) + ' triệu' : f2(Math.round(a)) + ' nghìn'); }; // k: nghìn đồng
+function holdings() {
+  const now = vnNow(), today = +now.toISOString().slice(0, 10).replace(/-/g, ''), min = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const vn = get('VNINDEX'), ss = vn ? vn.x.t : [];
+  const rows = Portfolio.group(lots(), d => Portfolio.settled(d, ss, today, min)).map(g => {
+    const i = get(g.s); if (!i) return g;
+    const a = Signals.analyze(i.x, 'tp'), highs = [20, 60].map(k => Math.max(...i.x.h.slice(-k))).filter(h => h > a.price * 1.002);
+    const ad = Portfolio.advise({ a, avg: g.avg, q: g.q, liq: i.liq, high: highs.length ? Math.min(...highs) : null, marketUp: !!vn && vn.st.tp.zone > 0 });
+    return { ...g, a, ad, pct: (a.price / g.avg - 1) * 100, pl: a.price * g.q - g.cost };
+  }).sort((p, q) => (p.ad ? ACT[p.ad.act] : 9) - (q.ad ? ACT[q.ad.act] : 9) || q.cost - p.cost);
+  const ok = rows.filter(r => r.a), cost = ok.reduce((t, r) => t + r.cost, 0), pl = ok.reduce((t, r) => t + r.pl, 0);
+  $('hsum').innerHTML = ok.length > 1 ? `<span>Giá trị <b>${money(cost + pl)}</b></span><span>Lãi/lỗ <b class="${cls(pl)}">${money(pl)} (${pc(pl / cost * 100)})</b></span>` : '';
+  $('hlist').innerHTML = rows.map(r => {
+    const lotBtns = `<div class="lots">${r.lots.map(l => `<button type="button" data-lot="${esc(l.id)}">Sửa: ${f2(l.q)} cp, giá ${f2(l.p)}, ${dstr(l.d).slice(0, 5)}</button>`).join('')}</div>`;
+    if (!r.a) return `<div class="hc"><b>${esc(r.s)}</b><p class="mut">Web hiện không có dữ liệu giá của mã này.</p>${lotBtns}</div>`;
+    const { a, ad } = r, wait = r.q - r.free, sell = ad.act === 'BÁN';
+    const ship = !wait ? '' : sell ? (r.free ? `Bán được ngay ${f2(r.free)} cp, còn ${f2(wait)} cp chờ hàng về.` : 'Hàng chưa về nên chưa bán được. Khi về, nếu giá vẫn dưới mức này thì bán.')
+      : `${f2(wait)} cp chưa về, bán được từ 13:00 phiên thứ 2 sau ngày mua.`;
+    const ex = upcoming().find(e => e.s === r.s && ['DIVIDEND', 'STOCKDIV', 'KINDDIV'].includes(e.k) && r.lots.some(l => l.d < e.d));
+    return `<div class="hc"><div class="top"><button type="button" data-s="${esc(r.s)}" aria-label="Xem biểu đồ ${esc(r.s)}">${esc(r.s)}</button><span class="tag ${ATAG[ad.act]}">${sell && !r.free ? 'BÁN KHI HÀNG VỀ' : ad.act}</span><span class="pl ${cls(r.pl)}">${pc(r.pct)}<br><small>${money(r.pl)}</small></span></div>
+      <dl><div><dt>Giá mua</dt><dd>${f2(r.avg)}</dd></div><div><dt>Khối lượng</dt><dd>${f2(r.q)}</dd></div><div><dt>Hiện tại</dt><dd class="${cls(a.pct)}">${f2(a.price)}</dd></div></dl>
+      <p>${ad.why}</p>${sell ? '' : `<p class="mut">Cắt lỗ ${f2(a.stopNow)} (${pc((a.stopNow / a.price - 1) * 100)})</p>`}${ship ? `<p class="mut">${ship}</p>` : ''}${ex ? `<p class="mut">${esc(EV[ex.k])} ${dstr(ex.d).slice(0, 5)}: giá sẽ bị điều chỉnh giảm, nhớ sửa lại giá mua sau ngày này.</p>` : ''}${lotBtns}</div>`;
+  }).join('') || '<p class="sub">Chưa có mã nào. Nhập mã, giá mua và khối lượng để nhận gợi ý.</p>';
+}
+let editing = null; // id của lô đang sửa
+function holdForm(l) {
+  editing = l ? l.id : null;
+  $('h-s').value = l ? l.s : cur && cur.g !== 'Chỉ số' && !lots().some(x => x.s === cur.s) ? cur.s : '';
+  $('h-p').value = l ? String(l.p).replace('.', ',') : ''; $('h-q').value = l ? l.q : '';
+  const today = vnNow().toISOString().slice(0, 10);
+  $('h-d').max = today; $('h-d').value = l ? String(l.d).replace(/(....)(..)(..)/, '$1-$2-$3') : today;
+  $('herr').textContent = ''; $('hdel').hidden = !l; $('hform').hidden = false; $('hadd').hidden = true;
+  $('hform').scrollIntoView({ block: 'nearest' }); $(l ? 'h-p' : 'h-s').focus();
+}
+function closeForm() { editing = null; $('hform').hidden = true; $('hadd').hidden = false; }
+function saveLots(xs) {
+  const t = JSON.stringify(xs); store.set('sx-dm', t);
+  if (store.get('sx-dm') !== t) { $('herr').textContent = 'Trình duyệt không cho lưu dữ liệu, hãy tắt chế độ ẩn danh rồi thử lại.'; return; }
+  navigator.storage?.persist?.().catch(() => {}); // xin trình duyệt đừng tự dọn
+  closeForm(); holdings();
 }
 
 function sectors() {
@@ -370,6 +420,24 @@ $('sym').addEventListener('change', e => { const v = e.target.value.trim().toUpp
 $('sym').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.dispatchEvent(new Event('change')); });
 $('hz').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b || b.dataset.h === hz) return; hz = b.dataset.h; store.set('sx-hz', hz); reanalyze(); hzUI(); summary(); sectors(); filterUI(); greens(); strong(); if (cur) pick(cur.s, false); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filt = b.dataset.f; filterUI(); });
+$('hadd').addEventListener('click', () => holdForm());
+$('hcancel').addEventListener('click', closeForm);
+$('hdel').addEventListener('click', () => saveLots(lots().filter(l => l.id !== editing)));
+$('hlist').addEventListener('click', e => {
+  const b = e.target.closest('[data-lot]'), r = e.target.closest('[data-s]');
+  if (b) { const l = lots().find(x => x.id === b.dataset.lot); if (l) holdForm(l); } else if (r) pick(r.dataset.s, !wide.matches);
+});
+$('hform').addEventListener('submit', e => {
+  e.preventDefault();
+  const s = $('h-s').value.trim().toUpperCase(), p = Portfolio.parsePrice($('h-p').value), q = Portfolio.parseQty($('h-q').value), day = $('h-d').value, d = +day.replace(/-/g, ''), i = get(s);
+  const wd = new Date(day + 'T00:00:00Z').getUTCDay();
+  const err = !i || i.g === 'Chỉ số' ? `Web chưa có dữ liệu mã ${s}.` : !p ? 'Giá mua chưa đúng, ví dụ 25,35.' : !q ? 'Khối lượng chưa đúng, ví dụ 500.'
+    : !d || day > vnNow().toISOString().slice(0, 10) ? 'Ngày mua chưa đúng.' : wd === 0 || wd === 6 ? 'Ngày mua rơi vào cuối tuần, sàn không giao dịch.' : '';
+  if (err) { $('herr').textContent = err; return; }
+  const xs = lots(), k = xs.findIndex(l => l.id === editing), lot = { id: k < 0 ? Date.now().toString(36) : editing, s, p, q, d };
+  if (k < 0) xs.push(lot); else xs[k] = lot;
+  saveLots(xs);
+});
 $('grp').addEventListener('change', e => { grp = e.target.value; renderFilter(); });
 $('flt').addEventListener('click', e => { const r = e.target.closest('[data-s]'); if (r) pick(r.dataset.s, !wide.matches); });
 for (const id of ['topv', 'fbuy', 'fsell', 'ck', 'greens', 'strong']) $(id).addEventListener('click', e => { const r = e.target.closest('[data-s]'); if (r && get(r.dataset.s)) pick(r.dataset.s); });

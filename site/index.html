@@ -121,6 +121,19 @@ details.more summary,details.note summary{cursor:pointer;font-weight:700;color:v
 .filter h3{margin:0 0 8px;font-size:17px;font-weight:800}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .chips button{min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap;flex:none}
+.chips .my{border-color:var(--teal);color:var(--teal)}.chips .my.on{background:var(--teal);color:var(--card)}
+#hold{overflow-y:auto}#hold[hidden],#grp[hidden]{display:none}
+#hsum{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:14px;padding:4px 0 8px}#hsum:empty{display:none}
+.hc{background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+.hc .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hc .top button{border:0;background:none;min-height:32px;padding:0;font-size:18px;font-weight:800;color:var(--claret)}
+.hc .top .pl{margin-left:auto;font-weight:800;text-align:right}
+.hc dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}.hc dt{font-size:12px;color:var(--mute)}.hc dd{margin:0;font-weight:700;font-size:16px}
+.hc p{margin:4px 0;line-height:1.4}.hc .mut{color:var(--mute);font-size:13px}
+.hc .lots{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hc .lots button{min-height:34px;padding:0 10px;font-size:12px;font-weight:500;background:var(--card)}
+#hadd{width:100%}#hadd[hidden]{display:none}
+#hform{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}#hform[hidden]{display:none}
+#hform label{font-size:12px;color:var(--mute);font-weight:600}#hform input{display:block;width:100%;margin-top:2px}#h-s{text-transform:uppercase}
+#hform .act,#herr{grid-column:1/-1;margin:0}#herr:empty{display:none}#hform .act{display:flex;gap:8px}#hform .act button{flex:1}
 .list{overflow-y:auto;flex:1;margin:0 -6px}
 @media(max-width:980px){.filter{max-height:none}.list{overflow:visible}}
 /* sức mạnh: hàng gọn */
@@ -212,8 +225,22 @@ details.note{background:var(--card);border-radius:12px;padding:8px 14px;margin-t
       <aside class="panel filter" id="filter">
         <h3>Bộ lọc xu hướng</h3>
         <div class="chips" id="chips"></div>
+        <div id="hold" hidden>
+          <div id="hsum"></div>
+          <div id="hlist"></div>
+          <button id="hadd" type="button">+ Thêm mã đang giữ</button>
+          <form id="hform" autocomplete="off" hidden>
+            <label>Mã<input id="h-s" list="syms" maxlength="10" autocapitalize="characters" enterkeyhint="next" required></label>
+            <label>Giá mua (nghìn đồng)<input id="h-p" inputmode="decimal" placeholder="VD 25,35" required></label>
+            <label>Khối lượng<input id="h-q" inputmode="numeric" placeholder="VD 500" required></label>
+            <label>Ngày mua<input id="h-d" type="date" required></label>
+            <p id="herr" class="dn" role="alert"></p>
+            <div class="act"><button type="submit" class="on">Lưu</button><button type="button" id="hcancel">Hủy</button><button type="button" id="hdel" class="dn" hidden>Xóa</button></div>
+          </form>
+          <p class="sub" style="margin:10px 0 0;font-size:12px">Gợi ý tính theo khung T+, chỉ để tham khảo. Lãi/lỗ chưa trừ phí và thuế. Danh mục chỉ lưu trên trình duyệt này, máy khác phải nhập lại.</p>
+        </div>
         <select id="grp" aria-label="Nhóm ngành"></select>
-        <div class="list" style="margin-top:8px"><table><thead><tr><th>Mã</th><th>Tín hiệu</th><th class="n">Giá</th><th class="n">%</th><th class="n">T+</th></tr></thead><tbody id="flt"></tbody></table></div>
+        <div class="list" id="flist" style="margin-top:8px"><table><thead><tr><th>Mã</th><th>Tín hiệu</th><th class="n">Giá</th><th class="n">%</th><th class="n">T+</th></tr></thead><tbody id="flt"></tbody></table></div>
       </aside>
     </div>
   </section>
@@ -253,6 +280,7 @@ details.note{background:var(--card);border-radius:12px;padding:8px 14px;margin-t
     <p>Có 3 khung nắm giữ, mỗi khung một đường nền: T+ ngắn hạn dùng SMA10, Trend trung hạn dùng SMA20 (mặc định), Dài hạn dùng SMA50. Chuyển Xanh khi giá đóng cửa vượt lên đường nền và đường EMA nhanh nằm trên EMA chậm. Chuyển Đỏ khi giá đóng cửa thủng đường nền, EMA nhanh nằm dưới EMA chậm và đường trung bình ngắn hơn đang đi xuống, nhờ vậy các lần thủng nền 1 đến 2 phiên khi xu hướng còn lên không bị tính là Đỏ. Giá chuyển màu (giá báo) là giá mở cửa của phiên đổi màu. Đường nền hiện tại chính là giá Chốt lãi / cắt lỗ khi đang Xanh và giá Cân nhắc ở ngoài khi đang Đỏ.</p>
     <p>Danh sách ưu tiên cổ phiếu VN100 (lấy từ VCI mỗi ngày) và mã có giá trị giao dịch trung bình 20 phiên từ 50 tỷ đồng trở lên. Các mã còn lại xếp sau, chữ nhỏ.</p>
     <p>Tín hiệu: MUA khi vừa chuyển Xanh trong 0 đến 2 phiên, NẮM GIỮ khi Xanh lâu hơn, BÁN khi vừa chuyển Đỏ trong 0 đến 2 phiên, SẮP XANH khi đang Đỏ nhưng giá cách đường nền dưới 1,5%, còn lại là ĐỨNG NGOÀI. Số phiên tính như T+: phiên đổi màu là 0 phiên.</p>
+    <p>Mã đang nắm giữ: BÁN khi giá thủng SMA10 (mức cắt lỗ khung T+) hoặc lỗ từ 7% so với giá mua. MUA THÊM khi khung T+ của mã và của VN-Index cùng Xanh, mã đang có lãi, RSI không quá 72, mới Xanh dưới 8 phiên, mức cắt lỗ cách giá không quá 5%, cản không quá gần và thanh khoản từ 30 tỷ đồng/phiên; lượng thêm tối đa bằng nửa lượng đang giữ, ít nhất 100 cổ phiếu. Còn lại là GIỮ. Hàng mua phiên T bán được từ 13:00 phiên T+2. Sau ngày chia cổ tức hoặc cổ phiếu thưởng, giá trên sàn bị điều chỉnh nên cần tự sửa giá mua và khối lượng.</p>
     <p>Mục tiêu dự kiến bằng giá chuyển Xanh nhân 1,2 / 1,4 / 1,8. Vùng có thể tạo đáy bằng giá chuyển Đỏ chia 1,2 / 1,4 / 1,8. Kháng cự và hỗ trợ lấy từ đỉnh, đáy 20 phiên và các đường trung bình gần giá nhất.</p>
     <p>Điểm sức mạnh 0 đến 100: Xanh ở khung T+ (12 điểm), Trend (18), Dài hạn (15), đà tăng 1, 3, 6 tháng so với các mã khác (25), dòng tiền phiên gần nhất so với trung bình 20 phiên (20) và RSI (10). Từ 90 là vượt trội, 80 là tiềm năng cao, 70 là tiềm năng khá.</p>
     <p>Sức khỏe thị trường 0 đến 100: VN-Index Xanh ở khung T+ (20 điểm), Trend (25), Dài hạn (25), độ rộng trung bình 3 phiên (15), thanh khoản so với trung bình 20 phiên (10) và khối ngoại (5). Dưới 20 là rất yếu, gợi ý tỷ trọng 0 đến 20% vốn; 20 đến 40 là yếu, 20 đến 40% vốn; cứ thế tăng dần.</p>
@@ -261,6 +289,7 @@ details.note{background:var(--card);border-radius:12px;padding:8px 14px;margin-t
 </footer>
 <script src="signals.js"></script>
 <script src="live.js"></script>
+<script src="portfolio.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
