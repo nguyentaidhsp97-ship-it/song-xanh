@@ -1,0 +1,50 @@
+name: Cập nhật dữ liệu và đăng web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule: # giờ UTC: 11:37 và 15:37 ở Việt Nam, thứ Hai đến thứ Sáu
+    - cron: "37 4,8 * * 1-5"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lấy dữ liệu đang chạy trên web
+        run: |
+          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data.json"
+          curl -fsS --retry 2 -o old.json "$url" || echo "Chưa có dữ liệu cũ"
+      - name: Dựng dữ liệu mới
+        run: |
+          mkdir -p build
+          if [ -f old.json ]; then cp old.json build/data.json; fi
+          if timeout 900 python3 tools/build_data.py build && python3 tools/check_data.py build/data.json; then
+            cp build/data.json site/data.json
+          elif [ -f old.json ]; then
+            echo "::warning::Không dựng được dữ liệu mới, giữ dữ liệu cũ"
+            cp old.json site/data.json
+          else
+            echo "::error::Không có dữ liệu để đăng"; exit 1
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Giữ lịch chạy không bị GitHub tự tắt sau 60 ngày
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"

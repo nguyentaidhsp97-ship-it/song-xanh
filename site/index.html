@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sóng Xanh - Phân tích cổ phiếu</title>
+<meta name="description" content="Phân tích cổ phiếu Việt Nam theo vùng Xanh và Đỏ, giá cập nhật liên tục trong phiên.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffe3dc">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1512">
+<meta name="apple-mobile-web-app-title" content="Sóng Xanh">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff6f2,#271e1a);--ink:light-dark(#1a1817,#f3ebe7);--mute:light-dark(#6b5f5a,#ab9d96);
+--line:light-dark(#efcfc6,#3d302a);--teal:light-dark(#0d7680,#4fb7c0);--claret:light-dark(#990f3d,#ff7aa4);
+--up:light-dark(#0a8a4a,#2fcf7b);--dn:light-dark(#d1213a,#ff5a6e);--upbg:light-dark(#c9f2d8,#123b26);--dnbg:light-dark(#ffd0d6,#4a1a22);
+--gold:light-dark(#b7791f,#f0b44a);--bar:light-dark(#6d3fc0,#a786f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.panel{background:var(--card);border-radius:14px;padding:14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
+button{cursor:pointer;font-weight:600;font-size:14px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.chartbox{position:relative}
+canvas{display:block;width:100%;touch-action:pan-y}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 8px;border-radius:8px;display:none;white-space:nowrap;z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--mute);text-align:left;font-weight:600;padding:6px;position:sticky;top:0;background:var(--card)}
+td{padding:6px;border-top:1px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.row{cursor:pointer}tr.sm td{font-size:12px;color:var(--mute);padding-block:3px}tr.sm .tag{font-size:10px;padding:2px 5px;opacity:.85}tr.div td{font-size:12px;font-weight:700;color:var(--mute);padding-top:14px}sup.v1{font-size:9px;font-weight:700;color:var(--teal);margin-left:2px}
+tr.row:hover,tr.sel{background:var(--bg)}
+.tag{display:inline-block;font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;color:#fff;white-space:nowrap}
+.t-MUA{background:var(--up)}.t-NẮM{background:#2c7a55}.t-BÁN{background:var(--dn)}.t-ĐỨNG{background:#8a7a74}.t-SẮP{background:var(--gold)}
+.sec{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) 70px 80px;gap:4px 12px;align-items:center;padding:8px 4px;border-top:1px solid var(--line);cursor:pointer}
+.sec:hover{background:var(--bg)}
+.sec b{font-weight:700}
+.track{height:14px;border-radius:7px;background:var(--dnbg);overflow:hidden;display:flex}
+.track i{background:var(--up);display:block}
+.sec small{color:var(--mute);font-size:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.bars .r{display:grid;grid-template-columns:52px minmax(0,1.4fr) 54px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+.bars .r:hover{background:var(--bg)}
+.bars .hd{font-size:12px;color:var(--mute);cursor:default;border-top:0}
+.bars b{font-weight:800}
+.hb{display:flex;align-items:center;gap:6px}
+.hb i{height:12px;border-radius:6px;background:var(--bar);display:block}
+.neg{display:flex;justify-content:flex-end;align-items:center;gap:4px}.pos{display:flex;align-items:center;gap:4px}
+.neg i{height:12px;background:var(--dn);border-radius:6px 0 0 6px;display:block}.pos i{height:12px;background:var(--up);border-radius:0 6px 6px 0;display:block}
+.neg span,.pos span{font-size:12px;font-weight:700}
+#load{padding:40px 0;font-weight:600}
+.hz{display:flex;gap:4px;flex-wrap:wrap}.hz button{min-height:40px;padding:0 10px;font-size:13px}
+.ztag{display:inline-block;font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;color:#fff;margin-right:3px}.ztag.g{background:var(--up)}.ztag.r{background:var(--dn)}
+.cols3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.gcol{background:var(--card);border-radius:14px;padding:12px 14px;border-top:5px solid var(--up)}.gcol.g-tr{border-top-color:var(--teal)}.gcol.g-dh{border-top-color:var(--bar)}
+.gcol h3{margin:0 0 8px;font-size:17px}.gcol h3 small{font-weight:500;color:var(--mute);font-size:13px}
+.chip{display:inline-block;margin:3px;padding:5px 9px;border-radius:8px;background:var(--bg);font-weight:800;font-size:14px;cursor:pointer}.chip.sm{font-weight:500;font-size:12px;color:var(--mute)}.chip i{font-style:normal;color:var(--gold)}
+.chip:hover{outline:2px solid var(--up)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+
+header,main,footer{max-width:1280px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;gap:8px 16px;padding-top:12px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.logo i{width:22px;height:22px;border-radius:6px;background:linear-gradient(90deg,var(--up) 50%,var(--dn) 50%);display:inline-block}
+.meta{color:var(--mute);font-size:13px}
+.live{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;font-size:13px;font-weight:500;background:var(--card);border-radius:18px;color:var(--mute)}
+.live[hidden]{display:none}.live b{font-variant-numeric:tabular-nums}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--mute)}.live.on{color:var(--ink)}.live.on i{background:var(--up)}.live.err i{background:var(--gold)}
+.live.busy i{animation:p 1s infinite alternate}@keyframes p{to{opacity:.2}}@media(prefers-reduced-motion:reduce){.live.busy i{animation:none}}
+h2{font-size:20px;line-height:1.2;font-weight:800;margin:26px 0 4px}
+.sub{color:var(--mute);margin:0 0 10px;font-size:14px}
+/* thanh trạng thái thị trường */
+.status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0 12px;padding:10px 14px;border-radius:12px;font-size:14px;cursor:pointer;border-left:4px solid var(--dn);background:var(--dnbg)}
+.status.g{border-left-color:var(--up);background:var(--upbg)}
+.status.off{display:none}
+.status b{font-weight:800}.status .big{font-size:17px}
+.status .go{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
+/* tab */
+.tabs{display:flex;gap:4px;background:var(--card);border-radius:12px;padding:4px;margin-left:auto}
+.tabs button{border:0;background:none;min-height:38px;padding:0 14px;font-size:14px;display:flex;align-items:center;gap:6px;border-radius:9px}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.tabs svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+#sym{width:124px;text-transform:uppercase;font-weight:700}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{white-space:nowrap;border:0;border-radius:0;min-height:40px;padding:0 11px;font-size:13px;background:var(--bg)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--ink);color:var(--bg)}
+/* thẻ thông tin mã */
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}
+.head .nm{font-size:26px;font-weight:800;color:var(--claret);line-height:1.1}
+.head .px{font-size:22px;font-weight:800}
+.head .px span{font-size:14px;margin-left:4px}
+.head .tg{display:flex;gap:4px;flex-wrap:wrap;align-items:center;width:100%}
+.head .tg small{color:var(--mute);font-size:12px;margin-left:4px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+@media(max-width:600px){.facts{grid-template-columns:1fr 1fr}}
+.facts>div{background:var(--bg);border-radius:10px;padding:7px 10px}
+.facts small{display:block;font-size:12px;color:var(--mute);font-weight:600;line-height:1.3}
+.facts strong{font-size:18px;font-weight:800;line-height:1.3}
+.facts em{font-style:normal;font-size:12px;color:var(--mute);display:block}
+details.more{margin:0 0 10px;font-size:14px}
+details.more summary,details.note summary{cursor:pointer;font-weight:700;color:var(--mute);font-size:13px;padding:4px 0}
+.kvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:2px 18px;padding-top:4px}
+.kvs div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}.kvs span{color:var(--mute)}
+.filter{display:flex;flex-direction:column;max-height:900px}
+.filter h3{margin:0 0 8px;font-size:17px;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips button{min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap;flex:none}
+.list{overflow-y:auto;flex:1;margin:0 -6px}
+@media(max-width:980px){.filter{max-height:none}.list{overflow:visible}}
+/* sức mạnh: hàng gọn */
+.srow{display:grid;grid-template-columns:28px 64px minmax(0,1fr) 120px;gap:10px;align-items:center;padding:8px 4px;border-top:1px solid var(--line);cursor:pointer}
+.srow:hover{background:var(--bg)}
+.srow .rk{color:var(--mute);font-weight:700;font-size:13px}
+.srow b{font-weight:800}.srow small{display:block;color:var(--mute);font-size:12px}
+.sbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}.sbar i{display:block;height:100%;background:var(--up)}
+.srow .meta2{display:inline;margin-left:4px;color:var(--mute);font-size:12px}
+.srow .sc{font-weight:800;font-size:18px;text-align:right}.srow .sc small{display:inline;font-size:11px}
+@media(max-width:600px){.srow{grid-template-columns:22px 56px minmax(0,1fr) 70px}.srow .meta2{display:none}}
+/* thị trường */
+.health{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center}
+.health .score{font-size:44px;font-weight:800;line-height:1}.health .score small{font-size:16px;color:var(--mute)}
+.health ul{margin:0;padding:0;list-style:none;font-size:14px}.health li{padding:2px 0}
+.mk{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.mk div{background:var(--bg);border-radius:10px;padding:7px 10px}.mk b{display:block;font-size:18px;font-weight:800}.mk span{font-size:12px;color:var(--mute)}
+.seg.sm button{min-height:34px}
+.nr{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.35}
+.nr>div{flex:1;overflow-wrap:anywhere}.nr a{color:var(--ink);text-decoration:none;font-weight:600}.nr a:hover{text-decoration:underline}
+.nr small{display:block;color:var(--mute);font-size:12px;margin-top:3px}.nr small b{color:var(--teal);font-weight:700}
+.nc{flex:none;width:54px;min-height:34px;padding:0;font-weight:800}.nc.g{color:var(--up);border-color:var(--up)}
+#nmore{width:100%;margin-top:8px}#events details{margin-bottom:12px}
+#snews{margin-top:12px}#snews h3{margin:0 0 6px;font-size:17px;font-weight:800}
+footer{color:var(--mute);font-size:14px;padding-bottom:30px}
+@media(max-width:600px){.sec{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 62px}.sec>:nth-child(4){display:none}}
+details.note{background:var(--card);border-radius:12px;padding:8px 14px;margin-top:20px}
+@media(max-width:700px){
+  header,main,footer{padding:0 10px}
+  .panel{padding:10px}
+  #sym{width:78px;padding:0 8px}
+  .tools{gap:6px;flex-wrap:nowrap}
+  .seg button{padding:0 7px;min-height:40px}
+  .chips{flex-wrap:nowrap}
+  .status{font-size:13px;padding:8px 12px;gap:2px 10px;margin:8px 0}.status .big{font-size:15px}.status .al{display:none}
+  .facts{gap:6px}.facts>div{padding:5px 8px}.facts strong{font-size:16px}
+  .head .nm{font-size:22px}.head .px{font-size:19px}
+  .health .score{font-size:36px}
+  .mk{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mk b{font-size:15px}.mk span{font-size:11px;line-height:1.25;display:block}
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;border-radius:0;padding:4px 6px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);justify-content:space-around}
+  .tabs button{flex:1;flex-direction:column;gap:1px;font-size:11px;min-height:52px;padding:0}
+  .tabs button.on{background:none;color:var(--up)}
+  .status .go{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i></i>Sóng Xanh</div>
+  <button class="live" id="live" hidden title="Bấm để lấy giá mới ngay" aria-live="off"></button>
+  <div class="meta" id="meta">Đang tải dữ liệu...</div>
+  <nav class="tabs" id="tabs" aria-label="Trang">
+    <button data-t="ma" class="on"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>Biểu đồ</button>
+    <button data-t="loc"><svg viewBox="0 0 24 24"><path d="M4 5h16M7 12h10M10 19h4"/></svg>Lọc mã</button>
+    <button data-t="tin"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/></svg>Tin tức</button>
+    <button data-t="tt"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Thị trường</button>
+  </nav>
+</header>
+<main>
+  <div class="status" id="status" hidden role="button" tabindex="0"></div>
+  <div id="load">Đang tải dữ liệu giá...</div>
+
+  <section class="tab" id="t-ma" hidden>
+    <div class="grid" id="ma-grid">
+      <div class="panel">
+        <div class="tools">
+          <input id="sym" list="syms" value="VNINDEX" aria-label="Mã cổ phiếu" autocomplete="off" enterkeyhint="go">
+          <datalist id="syms"></datalist>
+          <div class="seg" id="hz" role="group" aria-label="Khung nắm giữ"></div>
+          <div class="seg" role="group" aria-label="Khoảng thời gian"><button data-r="60">3T</button><button data-r="125" class="on">6T</button><button data-r="250">1N</button></div>
+        </div>
+        <div id="info"></div>
+        <div class="chartbox"><canvas id="cv" height="560"></canvas><div id="tip"></div></div>
+        <div id="snews" hidden></div>
+        <details class="note" style="margin-top:8px;background:none;padding:0">
+          <summary>Chú giải biểu đồ</summary>
+          <div class="legend">
+            <span><i style="background:var(--upbg)"></i>Vùng Xanh (xu hướng tăng)</span>
+            <span><i style="background:var(--dnbg)"></i>Vùng Đỏ (xu hướng giảm)</span>
+            <span><i style="background:#e5484d;height:3px"></i>EMA5</span>
+            <span><i style="background:#3e63dd;height:3px"></i>SMA10 (khung Trend) hoặc SMA20</span>
+            <span><i style="background:var(--gold);height:3px"></i>Đường nền = chốt lãi / cắt lỗ</span>
+            <span>Nhãn XANH / ĐỎ ghi giá mở cửa phiên đổi màu</span>
+            <span>Khung dưới: khối lượng và RSI(14)</span>
+          </div>
+        </details>
+      </div>
+      <aside class="panel filter" id="filter">
+        <h3>Bộ lọc xu hướng</h3>
+        <div class="chips" id="chips"></div>
+        <select id="grp" aria-label="Nhóm ngành"></select>
+        <div class="list" style="margin-top:8px"><table><thead><tr><th>Mã</th><th>Tín hiệu</th><th class="n">Giá</th><th class="n">%</th><th class="n">T+</th></tr></thead><tbody id="flt"></tbody></table></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="tab" id="t-loc" hidden>
+    <div id="loc-slot"></div>
+    <h2>Vừa chuyển Xanh phiên gần nhất</h2>
+    <p class="sub">Theo từng khung. Chữ đậm là VN100 hoặc thanh khoản cao, dấu $ là dòng tiền gấp đôi trung bình 20 phiên.</p>
+    <div class="cols3" id="greens"></div>
+    <h2>Điểm sức mạnh cao nhất</h2>
+    <p class="sub">Điểm 0 đến 100 từ trạng thái 3 khung, đà tăng, dòng tiền và RSI. Chỉ xét VN100 và mã thanh khoản cao.</p>
+    <div class="panel" id="strong"></div>
+  </section>
+
+  <section class="tab" id="t-tin" hidden>
+    <div class="chips" id="nchips" style="margin-top:12px"></div>
+    <div class="panel"><div id="events"></div><div id="news"></div></div>
+    <p class="sub" style="margin-top:10px">Tin 45 ngày qua từ CafeF, HOSE, HNX, UPCoM và Tạp chí Công Thương. Mã viền xanh đang Xanh khung T+. GDKHQ là ngày giao dịch không hưởng quyền.</p>
+  </section>
+
+  <section class="tab" id="t-tt" hidden>
+    <div class="panel" id="health" style="margin-top:12px"></div>
+    <h2>Nhóm ngành</h2>
+    <p class="sub"><span id="sec-title"></span>Thanh màu là tỷ lệ mã đang Xanh. Bấm một nhóm để lọc danh sách.</p>
+    <div class="panel"><div class="sec" style="cursor:default;border-top:0;font-size:12px;color:var(--mute)"><span>Nhóm</span><span>Tỷ lệ mã Xanh</span><span style="text-align:right">% hôm nay</span><span style="text-align:right">GTGD (tỷ)</span></div><div id="sectors"></div></div>
+    <h2>Dòng tiền</h2>
+    <p class="sub" id="fo-title">Giá trị tính bằng tỷ đồng, giá bằng nghìn đồng.</p>
+    <div class="seg sm" id="flowtab" style="width:max-content;margin-bottom:8px"><button data-v="topv" class="on">Top giao dịch</button><button data-v="fbuy">Ngoại mua</button><button data-v="fsell">Ngoại bán</button></div>
+    <div class="panel bars" id="topv"></div><div class="panel bars" id="fbuy" hidden></div><div class="panel bars" id="fsell" hidden></div>
+    <details class="note" id="doi-chieu" hidden><summary id="ck-title">Đối chiếu dữ liệu</summary><p class="sub" style="margin-top:6px">Giá đóng cửa của VNDirect (nguồn chính) so với DNSE, VCI, KBS, CafeF và VPS theo đúng phiên. Mã lệch quá 0,5% được liệt kê.</p><div class="scroll" id="ck"></div></details>
+  </section>
+</main>
+<footer>
+
+  <details class="note">
+    <summary>Cách tính vùng Xanh / Đỏ và các mức giá</summary>
+    <p>Có 3 khung nắm giữ, mỗi khung một đường nền: T+ ngắn hạn dùng SMA10, Trend trung hạn dùng SMA20 (mặc định), Dài hạn dùng SMA50. Chuyển Xanh khi giá đóng cửa vượt lên đường nền và đường EMA nhanh nằm trên EMA chậm. Chuyển Đỏ khi giá đóng cửa thủng đường nền, EMA nhanh nằm dưới EMA chậm và đường trung bình ngắn hơn đang đi xuống, nhờ vậy các lần thủng nền 1 đến 2 phiên khi xu hướng còn lên không bị tính là Đỏ. Giá chuyển màu (giá báo) là giá mở cửa của phiên đổi màu. Đường nền hiện tại chính là giá Chốt lãi / cắt lỗ khi đang Xanh và giá Cân nhắc ở ngoài khi đang Đỏ.</p>
+    <p>Danh sách ưu tiên cổ phiếu VN100 (lấy từ VCI mỗi ngày) và mã có giá trị giao dịch trung bình 20 phiên từ 50 tỷ đồng trở lên. Các mã còn lại xếp sau, chữ nhỏ.</p>
+    <p>Tín hiệu: MUA khi vừa chuyển Xanh trong 0 đến 2 phiên, NẮM GIỮ khi Xanh lâu hơn, BÁN khi vừa chuyển Đỏ trong 0 đến 2 phiên, SẮP XANH khi đang Đỏ nhưng giá cách đường nền dưới 1,5%, còn lại là ĐỨNG NGOÀI. Số phiên tính như T+: phiên đổi màu là 0 phiên.</p>
+    <p>Mục tiêu dự kiến bằng giá chuyển Xanh nhân 1,2 / 1,4 / 1,8. Vùng có thể tạo đáy bằng giá chuyển Đỏ chia 1,2 / 1,4 / 1,8. Kháng cự và hỗ trợ lấy từ đỉnh, đáy 20 phiên và các đường trung bình gần giá nhất.</p>
+    <p>Điểm sức mạnh 0 đến 100: Xanh ở khung T+ (12 điểm), Trend (18), Dài hạn (15), đà tăng 1, 3, 6 tháng so với các mã khác (25), dòng tiền phiên gần nhất so với trung bình 20 phiên (20) và RSI (10). Từ 90 là vượt trội, 80 là tiềm năng cao, 70 là tiềm năng khá.</p>
+    <p>Sức khỏe thị trường 0 đến 100: VN-Index Xanh ở khung T+ (20 điểm), Trend (25), Dài hạn (25), độ rộng trung bình 3 phiên (15), thanh khoản so với trung bình 20 phiên (10) và khối ngoại (5). Dưới 20 là rất yếu, gợi ý tỷ trọng 0 đến 20% vốn; 20 đến 40 là yếu, 20 đến 40% vốn; cứ thế tăng dần.</p>
+    <p>Dữ liệu giá và khối ngoại lấy từ API công khai của VNDirect, trong phiên có thêm bảng giá VPS, trang tự lấy lại khoảng mỗi phút một lần khi đang mở. Giá trong phiên là tạm tính, tín hiệu có thể đảo khi đóng cửa. Tin tức, chỉ số cơ bản và phần đối chiếu nguồn cập nhật hai lần mỗi ngày giao dịch (sau phiên sáng và sau khi đóng cửa), có đối chiếu giá với DNSE, VCI, KBS, CafeF và VPS. Chỉ số cơ bản (vốn hóa, P/E, P/B, ROE, cổ tức) từ VNDirect, tỷ lệ sở hữu nước ngoài từ CafeF. Nguồn SSI chặn truy cập tự động nên chưa dùng được. Đây là công cụ tham khảo kỹ thuật, không phải khuyến nghị đầu tư.</p>
+  </details>
+</footer>
+<script src="signals.js"></script>
+<script src="live.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
