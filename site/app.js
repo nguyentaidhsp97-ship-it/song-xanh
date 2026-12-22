@@ -29,7 +29,7 @@ function init(d) {
   HL = marketHealth();
   $('load').remove();
   if (d.check) { $('doi-chieu').hidden = false; check(d.check); }
-  placeFilter(); show(/^#ma-/.test(location.hash) || !['loc', 'tin', 'tt'].includes(store.get('sx-tab')) ? 'ma' : store.get('sx-tab'), false);
+  show(/^#ma-/.test(location.hash) || !['loc', 'tin', 'tt'].includes(store.get('sx-tab')) ? 'ma' : store.get('sx-tab'), false);
   hzUI(); summary(); sectors(); bars(); filterUI(); greens(); strong(); newsTab();
   $('syms').innerHTML = [...list].sort((p, q) => (q.g === 'Chỉ số') - (p.g === 'Chỉ số') || q.big - p.big || q.liq - p.liq).map(i => `<option value="${esc(i.s)}">${esc(NAMES[i.s] || i.g)}</option>`).join('');
   const start = (location.hash.match(/^#ma-([A-Z0-9]+)$/) || [])[1] || store.get('sx-sym') || 'VNINDEX';
@@ -114,11 +114,13 @@ function show(t, top = true) {
   for (const x of ['ma', 'loc', 'tin', 'tt']) $('t-' + x).hidden = x !== t;
   document.querySelectorAll('#tabs [data-t]').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-current', b.dataset.t === t ? 'page' : 'false'); });
   $('status').classList.toggle('off', t === 'tt');
+  placeFilter();
   if (t === 'ma') draw();
   if (top) scrollTo({ top: 0 });
 }
 const wide = matchMedia('(min-width: 981px)');
-function placeFilter() { (wide.matches ? $('ma-grid') : $('loc-slot')).appendChild($('filter')); }
+// màn hình lớn: bộ lọc nằm cạnh biểu đồ, mở tab Lọc mã thì chuyển sang đó
+function placeFilter() { (wide.matches && tab !== 'loc' ? $('ma-grid') : $('loc-slot')).appendChild($('filter')); }
 
 function filterUI() {
   const opts = ['Tất cả', 'MUA', 'SẮP XANH', 'NẮM GIỮ', 'BÁN', 'ĐỨNG NGOÀI'];
@@ -425,7 +427,7 @@ $('hcancel').addEventListener('click', closeForm);
 $('hdel').addEventListener('click', () => saveLots(lots().filter(l => l.id !== editing)));
 $('hlist').addEventListener('click', e => {
   const b = e.target.closest('[data-lot]'), r = e.target.closest('[data-s]');
-  if (b) { const l = lots().find(x => x.id === b.dataset.lot); if (l) holdForm(l); } else if (r) pick(r.dataset.s, !wide.matches);
+  if (b) { const l = lots().find(x => x.id === b.dataset.lot); if (l) holdForm(l); } else if (r) pick(r.dataset.s, !wide.matches || tab !== 'ma');
 });
 $('hform').addEventListener('submit', e => {
   e.preventDefault();
@@ -439,7 +441,7 @@ $('hform').addEventListener('submit', e => {
   saveLots(xs);
 });
 $('grp').addEventListener('change', e => { grp = e.target.value; renderFilter(); });
-$('flt').addEventListener('click', e => { const r = e.target.closest('[data-s]'); if (r) pick(r.dataset.s, !wide.matches); });
+$('flt').addEventListener('click', e => { const r = e.target.closest('[data-s]'); if (r) pick(r.dataset.s, !wide.matches || tab !== 'ma'); });
 for (const id of ['topv', 'fbuy', 'fsell', 'ck', 'greens', 'strong']) $(id).addEventListener('click', e => { const r = e.target.closest('[data-s]'); if (r && get(r.dataset.s)) pick(r.dataset.s); });
 const secPick = e => { const r = e.target.closest('[data-g]'); if (!r) return; grp = r.dataset.g; filt = 'Tất cả'; filterUI(); if (wide.matches) { const m = stocks().filter(i => i.g === grp).sort((p, q) => ORDER[p.a.signal] - ORDER[q.a.signal])[0]; if (m) pick(m.s); } else show('loc'); };
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); });
