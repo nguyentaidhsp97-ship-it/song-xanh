@@ -24,19 +24,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Lấy dữ liệu đang chạy trên web
         run: |
-          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data.json"
-          curl -fsS --retry 2 -o old.json "$url" || echo "Chưa có dữ liệu cũ"
-      - name: Dựng dữ liệu mới
-        run: |
           mkdir -p build
-          if [ -f old.json ]; then cp old.json build/data.json; fi
-          if timeout 900 python3 tools/build_data.py build && python3 tools/check_data.py build/data.json; then
+          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data.json"
+          curl -fsS --compressed --max-time 60 -o build/data.json "$url" && python3 tools/check_data.py build/data.json \
+            || { echo "Chưa có dữ liệu trên web, dùng bản khởi đầu"; gunzip -c tools/seed.json.gz > build/data.json; }
+          cp build/data.json site/data.json
+      - name: Thử các nguồn dữ liệu
+        if: github.event_name != 'push'
+        run: |
+          for h in "dchart-api.vndirect.com.vn/dchart/symbols?symbol=FPT" "api-finfo.vndirect.com.vn/v4/stock_prices?size=1" \
+            "services.entrade.com.vn" "trading.vietcap.com.vn/api/price/symbols/getByGroup?group=VN100" "kbbuddywts.kbsec.com.vn" \
+            "cafef.vn/du-lieu/Ajax/PageNew/News.ashx?Symbol=FPT&PageIndex=1&PageSize=1&NewsType=0" "bgapidatafeed.vps.com.vn/getliststockdata/FPT"; do
+            curl -s -o /dev/null --max-time 10 -w "${h%%/*} %{http_code} %{time_total}s\n" "https://$h" || true
+          done
+      - name: Dựng dữ liệu mới # đẩy mã nguồn thì chỉ đăng lại, dữ liệu dựng theo lịch
+        if: github.event_name != 'push'
+        run: |
+          if timeout 840 python3 -u tools/build_data.py build && python3 tools/check_data.py build/data.json; then
             cp build/data.json site/data.json
-          elif [ -f old.json ]; then
-            echo "::warning::Không dựng được dữ liệu mới, giữ dữ liệu cũ"
-            cp old.json site/data.json
           else
-            echo "::error::Không có dữ liệu để đăng"; exit 1
+            echo "::warning::Không dựng được dữ liệu mới, giữ dữ liệu cũ"
           fi
       - uses: actions/upload-pages-artifact@v3
         with:
