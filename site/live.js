@@ -9,6 +9,7 @@
   const DCHART = 'https://dchart-api.vndirect.com.vn/dchart/history';
   const FINFO = 'https://api-finfo.vndirect.com.vn/v4/';
   const VPS = 'https://bgapidatafeed.vps.com.vn/getliststockdata/';
+  const MARKET = { STO: 'HOSE', STX: 'HNX', UPX: 'UPCOM' }; // mã thị trường trên bảng giá VPS
   const SLOW = 120e3; // finfo chỉ đổi khoảng 2 phút một lần
   const r2 = x => Math.round(x * 100) / 100;
   const iso = n => { const s = String(n); return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}`; };
@@ -118,7 +119,9 @@
         const r = V[s], v = barV(r); if (!v || stocks[s].c.at(-1) !== v.c) continue;
         today[s] = [+r.r ? r2((v.c / r.r - 1) * 100) : 0, Math.round((+r.avePrice || v.c) * v.v / 1e5) / 10];
       }
-      const out = { ...base, date: iso(d), stocks, today, live: true };
+      const out = { ...base, date: iso(d), stocks, today, live: true, inSession, limits: {} };
+      // sàn và giá trần hôm nay của từng mã, dùng để tính bước giá và mức còn với tới được trong phiên
+      for (const s of codes) out.limits[s] = { floor: MARKET[V[s]?.marketId] || P[s]?.floor, ceil: +V[s]?.c || null };
       if (px) out.topValue = px.filter(r => r.floor === 'HOSE').slice(0, 20).map(r => { const t = today[r.code]; return { s: r.code, x: r.floor, c: stocks[r.code]?.c.at(-1) ?? r.close, p: t[0], val: t[1] }; }).sort((q, w) => w.val - q.val);
       if (fo) {
         const net = fo.filter(r => r.netVal != null), row = r => ({ s: r.code, net: Math.round(r.netVal / 1e8) / 10, c: stocks[r.code]?.c.at(-1) ?? P[r.code]?.close, p: today[r.code]?.[0] ?? 0 });

@@ -30,7 +30,7 @@ function init(d) {
   $('load').remove();
   if (d.check) { $('doi-chieu').hidden = false; check(d.check); }
   show(/^#ma-/.test(location.hash) || !['loc', 'tin', 'tt'].includes(store.get('sx-tab')) ? 'ma' : store.get('sx-tab'), false);
-  hzUI(); summary(); sectors(); bars(); filterUI(); greens(); strong(); newsTab();
+  hzUI(); summary(); sectors(); bars(); filterUI(); canh(); greens(); strong(); newsTab();
   $('syms').innerHTML = [...list].sort((p, q) => (q.g === 'Chỉ số') - (p.g === 'Chỉ số') || q.big - p.big || q.liq - p.liq).map(i => `<option value="${esc(i.s)}">${esc(NAMES[i.s] || i.g)}</option>`).join('');
   const start = (location.hash.match(/^#ma-([A-Z0-9]+)$/) || [])[1] || store.get('sx-sym') || 'VNINDEX';
   pick(list.find(i => i.s === start) ? start : 'VNINDEX', false);
@@ -50,7 +50,7 @@ function setData(d) {
 function refresh(d) {
   const open = $('info').querySelector('details')?.open, y = scrollY;
   setData(d); reanalyze(); HL = marketHealth();
-  summary(); sectors(); bars(); renderFilter(); greens(); strong();
+  summary(); sectors(); bars(); renderFilter(); canh(); greens(); strong();
   cur = get(cur.s) || get('VNINDEX');
   info(); if (open) $('info').querySelector('details').open = true;
   draw(); renderFilter();
@@ -263,6 +263,28 @@ function fundKV(s) {
     .filter(([, v]) => v != null).map(([k, v]) => [k, typeof v === 'number' ? f2(v) : esc(v)]);
 }
 
+// ---------- Canh chuyển Xanh hôm nay ----------
+let cwAll = false;
+function canh() {
+  const last = +D.date.replace(/-/g, ''), live = D.live ? D.inSession : Live.lastFinal(D) !== last, day = live ? last : 0;
+  const lim = s => (D.limits || {})[s] || {}, vn = get('VNINDEX');
+  const xs = stocks().map(i => ({ i, w: Watch.check(i.x, 'tp', day, lim(i.s).floor) })).filter(r => r.w);
+  const green = live ? xs.filter(r => r.w.state === 'xanh').sort((p, q) => q.i.big - p.i.big || p.w.left - q.w.left) : [];
+  const near = xs.filter(r => r.w.state === 'cho' && r.w.left <= Watch.NEAR && !(live && lim(r.i.s).ceil && r.w.need > lim(r.i.s).ceil))
+    .sort((p, q) => q.i.big - p.i.big || p.w.left - q.w.left);
+  const big = near.filter(r => r.i.big), first = big.slice(0, 10), rest = near.length - first.length;
+  const row = ({ i, w }) => { const g = w.state === 'xanh';
+    return `<button type="button" class="cw${g ? ' g' : ''}" data-s="${esc(i.s)}"><span><b>${esc(i.s)}</b><small>Tiền ${Math.round(Math.max(0, i.flow + 100))}% TB${i.big ? '' : ' · mã nhỏ'}</small></span><span>${f2(w.price)}<small class="${cls(i.a.pct)}">${pc(i.a.pct)}</small></span><b>${f2(w.need)}</b><span class="${g ? 'up' : ''}"><b>${g ? (w.left > 0 ? 'sát mức' : f2(-w.left) + '%') : f2(Math.max(0, w.left)) + '%'}</b></span></button>`; };
+  const head = (a, b) => `<div class="cw hd"><span>Mã</span><span>Giá</span><span>${a}</span><span>${b}</span></div>`;
+  const m = vnNow().getUTCHours() * 60 + vnNow().getUTCMinutes();
+  $('canh-t').textContent = live ? 'Canh chuyển Xanh hôm nay' : 'Canh chuyển Xanh phiên tới';
+  $('canh-sub').innerHTML = (live ? (!D.live ? `Giá lưu lúc ${esc(D.built)}, đang chờ giá mới.` : m < 855 ? 'Còn sớm, mã Xanh lúc này có thể đảo lại. Nên quyết định từ 14:15.' : m < 885 ? '<b>Đang là giờ canh.</b> Ưu tiên mã còn giữ trên mức cần vượt.' : 'Phiên khớp lệnh đã xong, chờ giá chốt.') : `Tính từ giá đóng cửa ${dstr(last).slice(0, 5)}. Trong phiên, giá tự cập nhật mỗi phút.`)
+    + (vn ? ` VN-Index đang <b class="${vn.st.tp.zone > 0 ? 'up">Xanh' : 'dn">Đỏ'}</b> khung T+.` : '') + ' Tiền: giá trị giao dịch so với trung bình 20 phiên.';
+  $('canh').innerHTML = (live ? `<div><h3 class="cwh">Vừa chuyển Xanh (${green.length})</h3>` + (green.length ? head('Cần giữ từ', 'Còn dư') + green.map(row).join('') : '<p class="sub">Chưa có mã nào chuyển Xanh hôm nay.</p>') + '</div>' : '')
+    + `<div><h3 class="cwh">Sắp Xanh (${near.length})</h3>` + (near.length ? head('Đóng cửa từ', 'Còn cách') + (cwAll ? near : first).map(row).join('') : '<p class="sub">Không có mã nào cách mức chuyển Xanh dưới 3%.</p>')
+    + (rest > 0 ? `<button type="button" id="cwmore">${cwAll ? 'Thu gọn' : `Xem thêm ${rest} mã`}</button>` : '') + '</div>';
+}
+
 function greens() {
   const last = D.date.replace(/-/g, '');
   const cols = Object.values(Signals.H).map(h => {
@@ -420,8 +442,15 @@ document.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', (
 }));
 $('sym').addEventListener('change', e => { const v = e.target.value.trim().toUpperCase(); if (get(v)) pick(v, false); else e.target.value = cur ? cur.s : ''; });
 $('sym').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.dispatchEvent(new Event('change')); });
-$('hz').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b || b.dataset.h === hz) return; hz = b.dataset.h; store.set('sx-hz', hz); reanalyze(); hzUI(); summary(); sectors(); filterUI(); greens(); strong(); if (cur) pick(cur.s, false); });
+function setHz(h) { hz = h; store.set('sx-hz', hz); reanalyze(); hzUI(); summary(); sectors(); filterUI(); canh(); greens(); strong(); }
+$('hz').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b || b.dataset.h === hz) return; setHz(b.dataset.h); if (cur) pick(cur.s, false); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filt = b.dataset.f; filterUI(); });
+$('canh').addEventListener('click', e => {
+  if (e.target.id === 'cwmore') { cwAll = !cwAll; canh(); return; }
+  const r = e.target.closest('[data-s]'); if (!r) return;
+  if (hz !== 'tp') setHz('tp'); // mục này tính theo T+, nên mở biểu đồ cũng ở khung T+
+  pick(r.dataset.s);
+});
 $('hadd').addEventListener('click', () => holdForm());
 $('hcancel').addEventListener('click', closeForm);
 $('hdel').addEventListener('click', () => saveLots(lots().filter(l => l.id !== editing)));
